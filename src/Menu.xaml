@@ -1,0 +1,77 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Fundo" Color="#FF20232C"/>
+  <SolidColorBrush x:Key="Borda" Color="#FF3D4250"/>
+  <SolidColorBrush x:Key="Texto" Color="#FFF3F4F7"/>
+  <SolidColorBrush x:Key="Suave" Color="#FFA3A9B8"/>
+  <SolidColorBrush x:Key="Destaque" Color="#FF363B49"/>
+  <SolidColorBrush x:Key="Azul" Color="#FF4CC2FF"/>
+
+  <Style TargetType="ContextMenu">
+    <Setter Property="OverridesDefaultStyle" Value="True"/>
+    <Setter Property="HasDropShadow" Value="False"/>
+    <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ContextMenu">
+          <Border Margin="10" Background="{StaticResource Fundo}" BorderBrush="{StaticResource Borda}" BorderThickness="1" CornerRadius="9" Padding="5">
+            <Border.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="2" Direction="270" Opacity="0.4"/></Border.Effect>
+            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+    <Setter Property="OverridesDefaultStyle" Value="True"/>
+    <Setter Property="Focusable" Value="False"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Separator">
+          <Rectangle Height="1" Margin="8,5" Fill="{StaticResource Borda}"/>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType="MenuItem">
+    <Setter Property="OverridesDefaultStyle" Value="True"/>
+    <Setter Property="Foreground" Value="{StaticResource Texto}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="MenuItem">
+          <Border x:Name="Linha" Background="Transparent" CornerRadius="5" MinHeight="34" MinWidth="170" SnapsToDevicePixels="True">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="32"/>
+              </Grid.ColumnDefinitions>
+              <ContentPresenter ContentSource="Icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="False" VerticalAlignment="Center" Margin="4,0,12,1"/>
+              <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="{StaticResource Suave}" FontSize="12" VerticalAlignment="Center" Margin="14,0,4,0"/>
+              <Path x:Name="Marca" Grid.Column="3" Data="M0,5 L4,9 L12,0" Stroke="{StaticResource Azul}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+              <Path x:Name="Seta" Grid.Column="3" Data="M0,0 L4.5,4.5 L0,9" Stroke="{StaticResource Suave}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+              <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-6" VerticalOffset="-16" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
+                     IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                <Border Margin="10" Background="{StaticResource Fundo}" BorderBrush="{StaticResource Borda}" BorderThickness="1" CornerRadius="9" Padding="5">
+                  <Border.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="2" Direction="270" Opacity="0.4"/></Border.Effect>
+                  <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                </Border>
+              </Popup>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Linha" Property="Background" Value="{StaticResource Destaque}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Marca" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="HasItems" Value="True"><Setter TargetName="Seta" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{StaticResource Suave}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

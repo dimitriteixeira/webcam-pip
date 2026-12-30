@@ -1,0 +1,5 @@
+# O executável é gerado por build.ps1 e distribuído em Releases
+*.exe
+*.pdb
+# Rascunhos
+conceito/
