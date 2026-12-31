@@ -11,7 +11,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Webcam PiP")]
 [assembly: AssemblyProduct("Webcam PiP")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace WebcamPip
@@ -30,6 +30,7 @@ namespace WebcamPip
         private readonly Forms.NotifyIcon tray;
         private readonly Dictionary<int, Action> hotkeys = new Dictionary<int, Action>();
         private readonly DispatcherTimer watchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        private readonly string extraArguments;
         private int framePending, startCount;
         private bool starting, failed, onScreen;
         private DateTime lastFrame, firstFrame;
@@ -39,7 +40,7 @@ namespace WebcamPip
         {
             string folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WebcamPip");
             bool hidden = false, test = false;
-            string testImage = null;
+            string testImage = null, wanted = null, extra = "";
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--bandeja") hidden = true;
@@ -48,25 +49,43 @@ namespace WebcamPip
                     test = true;
                     if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) testImage = args[++i];
                 }
-                else if (args[i] == "--config" && i + 1 < args.Length) folder = System.IO.Path.GetFullPath(args[++i]);
+                else if (args[i] == "--config" && i + 1 < args.Length) { folder = System.IO.Path.GetFullPath(args[++i]); extra = " --config \"" + folder + "\""; }
+                else if (args[i] == "--acao" && i + 1 < args.Length) wanted = args[++i];
             }
 
-            // Abrir de novo com o programa já rodando apenas mostra a webcam.
+            // Abrir de novo com o programa já rodando apenas mostra a webcam, ou repassa a ação da barra de tarefas.
             bool first;
             string name = "WebcamPip-" + folder.ToLowerInvariant().Replace('\\', '/');
             using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, name, out first))
             {
-                if (!first) { signal.Set(); return; }
-                var app = new App(folder, test, testImage);
-                var wait = ThreadPool.RegisterWaitForSingleObject(signal,
-                    delegate { app.Dispatcher.BeginInvoke(new Action(delegate { app.SetVisible(true); })); }, null, -1, false);
+                var action = Array.Find(TaskbarMenu.Actions, a => a.Id == wanted);
+                if (!first)
+                {
+                    Native.AllowSetForegroundWindow(-1);   // o clique foi nesta cópia; a outra precisa do foco para abrir o menu
+                    if (action == null) signal.Set();
+                    else using (var request = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-" + action.Id)) request.Set();
+                    return;
+                }
+                if (wanted == "sair") return;              // já estava fechado
+
+                var app = new App(folder, test, testImage, extra);
+                app.Listen(signal, a => a.SetVisible(true));
+                foreach (var a in TaskbarMenu.Actions)
+                    app.Listen(new EventWaitHandle(false, EventResetMode.AutoReset, name + "-" + a.Id), a.Run);
                 if (!hidden) app.SetVisible(true);
+                if (action != null && action.Id != "mostrar") action.Run(app);
                 app.Run();
-                wait.Unregister(null);
             }
         }
 
-        private App(string folder, bool test, string testImage)
+        /// <summary>Executa a ação na interface sempre que outra cópia do programa sinalizar.</summary>
+        private void Listen(EventWaitHandle signal, Action<App> run)
+        {
+            ThreadPool.RegisterWaitForSingleObject(signal,
+                delegate { Dispatcher.BeginInvoke(new Action(delegate { run(this); menu.Refresh(); })); }, null, -1, false);
+        }
+
+        private App(string folder, bool test, string testImage, string extraArguments)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Settings = new Settings(folder);
@@ -83,10 +102,13 @@ namespace WebcamPip
             window.Closing += delegate(object s, System.ComponentModel.CancelEventArgs e) { if (tray.Visible) { e.Cancel = true; SetVisible(false); } };
 
             camera = new Camera(test, testImage);
+            Ignore(camera.SetWhiteBalanceAsync(Settings.WhiteBalance));
             camera.Frame += OnFrame;
             camera.Failed += delegate(string m) { Dispatcher.BeginInvoke(new Action(delegate { OnCameraFailed(m); })); };
 
             menu = new TrayMenu(this);
+            this.extraArguments = extraArguments;
+            TaskbarMenu.Update(this, extraArguments);
             tray = new Forms.NotifyIcon { Text = "Webcam PiP", Icon = LoadIcon(), Visible = true };
             tray.MouseUp += delegate { OpenMenu(); };
 
@@ -136,10 +158,10 @@ namespace WebcamPip
         /// <summary>Escolher um canto também tira o PiP da faixa encaixada.</summary>
         public void SetPosition(PipPosition p) { Settings.Position = p; Settings.Dock = DockSide.Solto; Changed(); }
 
-        /// <summary>Um toque leva ao canto de cima; outro, ao de baixo.</summary>
-        private void Corner(PipPosition top, PipPosition bottom)
+        /// <summary>Um toque leva ao canto de baixo, o mais usado; outro, ao de cima.</summary>
+        private void Corner(PipPosition bottom, PipPosition top)
         {
-            SetPosition(Settings.Dock == DockSide.Solto && Settings.Position == top ? bottom : top);
+            SetPosition(Settings.Dock == DockSide.Solto && Settings.Position == bottom ? top : bottom);
         }
 
         public void SetDock(DockSide side) { Settings.Dock = side; Changed(); }
@@ -161,11 +183,27 @@ namespace WebcamPip
         public void ToggleAnimate() { Settings.Animate = !Settings.Animate; StyleChanged(); }
         public void ToggleMirror() { Settings.Mirror = !Settings.Mirror; window.ApplyMirror(); Settings.Save(); }
 
+        public void SetFilter(string id) { Settings.Filter = id; window.ApplyFilter(); Settings.Save(); }
+        public void NextFilter() { SetFilter(Filter.All[(Array.FindIndex(Filter.All, f => f.Id == Settings.Filter) + 1) % Filter.All.Length].Id); }
+
+        public bool CanBalance { get { return camera.CanBalance; } }
+
+        /// <summary>Sem escolha feita, mostra como a câmera já estava.</summary>
+        public int WhiteBalance { get { return Settings.WhiteBalance >= 0 ? Settings.WhiteBalance : camera.ActualBalance; } }
+
+        public void SetWhiteBalance(int kelvin)
+        {
+            Settings.WhiteBalance = kelvin;
+            Settings.Save();
+            Ignore(camera.SetWhiteBalanceAsync(kelvin));
+        }
+
         public void SetLanguage(Idioma idioma)
         {
             Lang.Current = Settings.Language = idioma;
             Settings.Save();
             menu.Build();
+            TaskbarMenu.Update(this, extraArguments);
         }
 
         public void SetCamera(string id)
@@ -227,7 +265,7 @@ namespace WebcamPip
             if (entering) dock.FitLast();
         }
 
-        private void OpenMenu() { menu.Open(); }
+        public void OpenMenu() { menu.Open(); }
 
         // ---------- webcam ----------
 
@@ -284,6 +322,7 @@ namespace WebcamPip
             onScreen = true;
             Arrange(false);
             window.Show();
+            menu.KeepAbove(window.Handle);
             Arrange(false);
         }
 
@@ -306,16 +345,17 @@ namespace WebcamPip
             Hotkey(busy, "Ctrl+Alt++", delegate { Step(1); }, 0x6B, 0xBB);
             Hotkey(busy, "Ctrl+Alt+-", delegate { Step(-1); }, 0x6D, 0xBD);
 
-            // Teclado numérico: 1 a 3 aparência, 4/6/0 encaixe, 7/9/5 posição.
+            // Teclado numérico: 1 a 3 aparência, 4/6/0 encaixe, 7/9/5 posição, 8 filtro.
             Hotkey(busy, "Ctrl+Alt+Num 1", NextShape, 0x61);
             Hotkey(busy, "Ctrl+Alt+Num 2", NextBorder, 0x62);
             Hotkey(busy, "Ctrl+Alt+Num 3", NextColor, 0x63);
             Hotkey(busy, "Ctrl+Alt+Num 4", delegate { ToggleDock(DockSide.Esquerda); }, 0x64);
             Hotkey(busy, "Ctrl+Alt+Num 6", delegate { ToggleDock(DockSide.Direita); }, 0x66);
             Hotkey(busy, "Ctrl+Alt+Num 0", delegate { SetDock(DockSide.Solto); }, 0x60);
-            Hotkey(busy, "Ctrl+Alt+Num 7", delegate { Corner(PipPosition.SuperiorEsquerdo, PipPosition.InferiorEsquerdo); }, 0x67);
-            Hotkey(busy, "Ctrl+Alt+Num 9", delegate { Corner(PipPosition.SuperiorDireito, PipPosition.InferiorDireito); }, 0x69);
+            Hotkey(busy, "Ctrl+Alt+Num 7", delegate { Corner(PipPosition.InferiorEsquerdo, PipPosition.SuperiorEsquerdo); }, 0x67);
+            Hotkey(busy, "Ctrl+Alt+Num 9", delegate { Corner(PipPosition.InferiorDireito, PipPosition.SuperiorDireito); }, 0x69);
             Hotkey(busy, "Ctrl+Alt+Num 5", delegate { SetPosition(PipPosition.Centro); }, 0x65);
+            Hotkey(busy, "Ctrl+Alt+Num 8", NextFilter, 0x68);
             if (busy.Count > 0)
                 tray.ShowBalloonTip(6000, "Webcam PiP", Lang.T("Atalhos já usados por outro programa: ") + string.Join(", ", busy.ToArray()), Forms.ToolTipIcon.Warning);
         }
@@ -363,7 +403,7 @@ namespace WebcamPip
 
         private static async void Ignore(System.Threading.Tasks.Task t)
         {
-            try { await t; } catch (Exception ex) { Log.Write("Ao desligar: " + ex.Message.Trim()); }
+            try { await t; } catch (Exception ex) { Log.Write("Webcam: " + ex.Message.Trim()); }
         }
     }
 }

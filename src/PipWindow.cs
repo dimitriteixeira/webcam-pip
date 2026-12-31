@@ -105,13 +105,20 @@ namespace WebcamPip
                 brush.ImageSource = bitmap;
             }
             bitmap.WritePixels(new Int32Rect(0, 0, w, h), pixels, w * 4, 0);
-            if (video.Fill != brush) { video.Fill = brush; message.Text = ""; }
+            if (video.Fill != brush) { video.Fill = brush; message.Text = ""; ApplyFilter(); }
         }
 
         public void ShowMessage(string text)
         {
             video.Fill = new SolidColorBrush(Color.FromRgb(0x1B, 0x1F, 0x2A));
             message.Text = text;
+            ApplyFilter();
+        }
+
+        /// <summary>Filtro de cor, só sobre a imagem da webcam: borda, neon e avisos mantêm as cores.</summary>
+        public void ApplyFilter()
+        {
+            video.Effect = video.Fill == brush ? Filter.Find(settings.Filter).Effect() : null;
         }
 
         public void ApplyMirror()

@@ -23,6 +23,7 @@ Webcam PiP shows your camera in a small frameless window that stays on top of ev
 - **Three shapes:** circle, rounded and square, at any size.
 - **Borders and neon:** solid or neon, in three widths, with nine plain colors and six animated blends such as Cyberpunk, Aurora and Rainbow.
 - **Shadows:** soft, strong, colored or none.
+- **Image color:** the camera's white balance and eight filter options.
 - **Smooth motion:** with the shortcuts, the webcam glides to its new place.
 - **Dock to screen:** the webcam takes a vertical 9:16 strip and the other window fits itself into the rest.
 - **Stays out of the way:** the program you are using keeps the focus, even while you drag the webcam.
@@ -36,7 +37,7 @@ Webcam PiP shows your camera in a small frameless window that stays on top of ev
 2. Open the file. The webcam appears in the corner of the screen.
 3. Click the icon next to the clock, or right-click the webcam, to open the menu.
 
-The menu starts in Portuguese. To switch, choose **Idioma › English**. If you can't see the icon, look behind the `^` arrow in the tray. To keep the program at hand, right-click the file and choose **Pin to taskbar**.
+The menu starts in Portuguese. To switch, choose **Idioma › English**. If you can't see the icon, look behind the `^` arrow in the tray. To keep the program at hand, right-click the file and choose **Pin to taskbar**. After you open the program once, right-clicking the pinned icon also shows the main actions and the **Open full menu** item.
 
 Built and tested on Windows 11. It should also work on Windows 10 version 1903 or newer, but that has not been tested yet.
 
@@ -55,12 +56,22 @@ Hold <kbd>Ctrl</kbd> + <kbd>Alt</kbd> and use the **numeric keypad**, with Num L
 | <kbd>4</kbd> | Dock to the left |
 | <kbd>6</kbd> | Dock to the right |
 | <kbd>0</kbd> | Back to floating |
-| <kbd>7</kbd> | Left corners: top, then bottom |
-| <kbd>9</kbd> | Right corners: top, then bottom |
+| <kbd>7</kbd> | Left corners: bottom, then top |
+| <kbd>9</kbd> | Right corners: bottom, then top |
 | <kbd>5</kbd> | Center |
+| <kbd>8</kbd> | Change filter |
 | <kbd>+</kbd> <kbd>-</kbd> | Bigger or smaller (when docked, changes the strip width) |
 
 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>H</kbd> shows or hides the webcam. With the mouse, drag to move it and use the wheel to resize it.
+
+## Image color
+
+<img src="docs/filtros.png" alt="The same image with the eight filters">
+
+- **White balance:** in automatic mode, the camera compensates for the color of the light and can wash out the mood of your set. With a blue light in the background, for example, choose **Cool** or **Very cool** to keep the blue. The setting is made in the camera itself, so it also applies in other programs. To go back, choose **Automatic**.
+- **Filters:** Natural, Cool, Warm, Vivid, Soft, Cinematic, Retro and Black and white. They work with any webcam and change only the image, not the border or the neon.
+
+White balance depends on the camera: if yours lacks this control, the menu says so, and the filters remain available.
 
 ## Dock to screen
 
@@ -98,8 +109,9 @@ The code is in `src/`, with comments in Portuguese:
 | `Camera.cs` | Webcam capture |
 | `Dock.cs` | Reserved strip and fitting other windows |
 | `TrayMenu.cs`, `Menu.xaml` | Tray menu |
+| `TaskbarMenu.cs` | Actions on the taskbar icon |
 | `Lang.cs` | Translations |
-| `Style.cs`, `Settings.cs` | Colors and preferences |
+| `Style.cs`, `Filter.cs`, `Settings.cs` | Colors, filters and preferences |
 
 To try it without turning the camera on, use `WebcamPip.exe --teste` or `WebcamPip.exe --teste photo.png`. Want to help with another language? It only takes a new column in `Lang.cs`.
 

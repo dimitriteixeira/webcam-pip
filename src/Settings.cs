@@ -29,6 +29,8 @@ namespace WebcamPip
         public ShadowKind Shadow = ShadowKind.Suave;
         public string Color = "branco";
         public bool Animate = true;
+        public string Filter = "natural";
+        public int WhiteBalance = Camera.UntouchedBalance;
 
         public DockSide Dock = DockSide.Solto;
         public DockWidth DockWidth = DockWidth.Vertical;
@@ -68,6 +70,8 @@ namespace WebcamPip
             Read(map, "encaixe", ref Dock);
             Read(map, "largura", ref DockWidth);
             if (map.TryGetValue("cor", out v)) Color = Palette.Find(v).Id;
+            if (map.TryGetValue("filtro", out v)) Filter = WebcamPip.Filter.Find(v).Id;
+            if (map.TryGetValue("balancoDeBranco", out v) && int.TryParse(v, out n) && n >= 0) WhiteBalance = n;
             if (map.TryGetValue("animar", out v)) Animate = v == "1";
             if (map.TryGetValue("ajustarJanelas", out v)) AutoFit = v == "1";
             if (map.TryGetValue("tamanho", out v) && int.TryParse(v, out n)) Size = Clamp(n);
@@ -101,6 +105,8 @@ namespace WebcamPip
                 "cor=" + Color,
                 "sombra=" + Shadow,
                 "animar=" + (Animate ? "1" : "0"),
+                "filtro=" + Filter,
+                "balancoDeBranco=" + WhiteBalance.ToString(CultureInfo.InvariantCulture),
                 "encaixe=" + Dock,
                 "largura=" + DockWidth,
                 "ajustarJanelas=" + (AutoFit ? "1" : "0")

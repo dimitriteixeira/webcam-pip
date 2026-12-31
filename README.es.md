@@ -23,6 +23,7 @@ Webcam PiP muestra tu cámara en una ventanita sin marco, siempre por encima de 
 - **Tres formas:** circular, redondeada y cuadrada, en cualquier tamaño.
 - **Bordes y neón:** liso o neón, en tres grosores, con nueve colores simples y seis mezclas animadas, como Cyberpunk, Aurora y Arcoíris.
 - **Sombras:** suave, fuerte, de color o ninguna.
+- **Color de la imagen:** balance de blancos de la cámara y ocho opciones de filtro.
 - **Movimiento suave:** con los atajos, la cámara se desliza hasta su nuevo lugar.
 - **Acoplar a la pantalla:** la cámara ocupa una franja vertical 9:16 y la otra ventana se ajusta sola al resto.
 - **No estorba:** el programa que estás usando conserva el foco, incluso al arrastrar la cámara.
@@ -36,7 +37,7 @@ Webcam PiP muestra tu cámara en una ventanita sin marco, siempre por encima de 
 2. Abre el archivo. La cámara aparece en la esquina de la pantalla.
 3. Haz clic en el icono junto al reloj, o clic derecho sobre la cámara, para abrir el menú.
 
-El menú empieza en portugués. Para cambiarlo, elige **Idioma › Español**. Si no ves el icono, búscalo en la flecha `^` de la bandeja. Para tener el programa siempre a mano, haz clic derecho en el archivo y elige **Anclar a la barra de tareas**.
+El menú empieza en portugués. Para cambiarlo, elige **Idioma › Español**. Si no ves el icono, búscalo en la flecha `^` de la bandeja. Para tener el programa siempre a mano, haz clic derecho en el archivo y elige **Anclar a la barra de tareas**. Después de abrir el programa una vez, el clic derecho en el icono anclado también muestra las acciones principales y la opción **Abrir menú completo**.
 
 Hecho y probado en Windows 11. También debería funcionar en Windows 10 versión 1903 o posterior, pero aún no se ha probado.
 
@@ -55,12 +56,22 @@ Mantén <kbd>Ctrl</kbd> + <kbd>Alt</kbd> y usa el **teclado numérico**, con Blo
 | <kbd>4</kbd> | Acopla a la izquierda |
 | <kbd>6</kbd> | Acopla a la derecha |
 | <kbd>0</kbd> | Vuelve al modo flotante |
-| <kbd>7</kbd> | Esquinas izquierdas: arriba y luego abajo |
-| <kbd>9</kbd> | Esquinas derechas: arriba y luego abajo |
+| <kbd>7</kbd> | Esquinas izquierdas: abajo y luego arriba |
+| <kbd>9</kbd> | Esquinas derechas: abajo y luego arriba |
 | <kbd>5</kbd> | Centro |
+| <kbd>8</kbd> | Cambia el filtro |
 | <kbd>+</kbd> <kbd>-</kbd> | Agranda o achica (acoplada, cambia el ancho de la franja) |
 
 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>H</kbd> muestra u oculta la cámara. Con el ratón, arrastra para moverla y usa la rueda para cambiar el tamaño.
+
+## Color de la imagen
+
+<img src="docs/filtros.png" alt="La misma imagen con los ocho filtros">
+
+- **Balance de blancos:** en automático, la cámara compensa el color de la luz y puede apagar el ambiente de tu escenario. Con una luz azul de fondo, por ejemplo, elige **Frío** o **Muy frío** para conservar el azul. El ajuste se hace en la propia cámara, así que también vale en otros programas. Para volver, elige **Automático**.
+- **Filtros:** Natural, Frío, Cálido, Vívido, Suave, Cine, Retro y Blanco y negro. Funcionan con cualquier cámara y cambian solo la imagen, no el borde ni el neón.
+
+El balance de blancos depende de la cámara: si la tuya no tiene este control, el menú lo avisa, y los filtros siguen disponibles.
 
 ## Acoplar a la pantalla
 
@@ -98,8 +109,9 @@ El código está en `src/`, con comentarios en portugués:
 | `Camera.cs` | Captura de la cámara |
 | `Dock.cs` | Franja reservada y ajuste de las otras ventanas |
 | `TrayMenu.cs`, `Menu.xaml` | Menú de la bandeja |
+| `TaskbarMenu.cs` | Acciones en el icono de la barra de tareas |
 | `Lang.cs` | Traducciones |
-| `Style.cs`, `Settings.cs` | Colores y preferencias |
+| `Style.cs`, `Filter.cs`, `Settings.cs` | Colores, filtros y preferencias |
 
 Para probarlo sin encender la cámara, usa `WebcamPip.exe --teste` o `WebcamPip.exe --teste foto.png`. ¿Quieres ayudar con otro idioma? Basta una columna nueva en `Lang.cs`.
 

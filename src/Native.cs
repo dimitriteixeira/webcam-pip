@@ -24,7 +24,7 @@ namespace WebcamPip
         public const int GWL_EXSTYLE = -20;
         public const int WS_EX_TOOLWINDOW = 0x80;
         public const int WS_EX_NOACTIVATE = 0x08000000;
-        public const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
+        public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
         public const uint MONITOR_DEFAULTTONEAREST = 2;
         public const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_NOREPEAT = 0x4000;
 
@@ -39,6 +39,8 @@ namespace WebcamPip
         [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+
+        [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
 
         public static MONITORINFO MonitorAt(int x, int y)
         {

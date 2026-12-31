@@ -35,8 +35,23 @@ namespace WebcamPip
         private readonly object copying = new object();
         private readonly ConcurrentBag<byte[]> spare = new ConcurrentBag<byte[]>();
         private Windows.Storage.Streams.Buffer buffer;
+        private volatile int whiteBalance;
 
-        public Camera(bool synthetic, string image) { this.synthetic = synthetic; this.image = image; }
+        /// <summary>Balanço de branco: UntouchedBalance não mexe na câmera, 0 é automático e o resto é a temperatura em kelvin.</summary>
+        public const int UntouchedBalance = -1;
+
+        /// <summary>Ajuste em que a câmera está de fato; UntouchedBalance se não deu para ler.</summary>
+        public int ActualBalance { get; private set; }
+
+        /// <summary>Falso quando a câmera não tem o controle ou quando outro programa manda nela.</summary>
+        public bool CanBalance { get; private set; }
+
+        public Camera(bool synthetic, string image) 
+        {
+            this.synthetic = synthetic; this.image = image;
+            whiteBalance = ActualBalance = UntouchedBalance;
+            CanBalance = !synthetic;         // foto de teste não tem o que ajustar
+        }
 
         public static async Task<List<CameraInfo>> ListAsync()
         {
@@ -74,6 +89,46 @@ namespace WebcamPip
             await gate.WaitAsync();
             try { await CloseAsync(); }
             finally { gate.Release(); }
+        }
+
+        public async Task SetWhiteBalanceAsync(int kelvin)
+        {
+            whiteBalance = kelvin;
+            await gate.WaitAsync();
+            try { if (reader != null && CanBalance) await Task.Run(new Action(ApplyWhiteBalance)); }
+            finally { gate.Release(); }
+        }
+
+        /// <summary>Usa o controle da própria câmera. Sem escolha feita, só lê, para respeitar o ajuste de outro programa.</summary>
+        private void ApplyWhiteBalance()
+        {
+            try
+            {
+                var control = capture.VideoDeviceController.WhiteBalance;
+                var range = control.Capabilities;
+                CanBalance = range.Supported && range.Max > range.Min;
+                if (!CanBalance) { Log.Write("Balanço de branco: a câmera não tem este controle"); return; }
+
+                int want = whiteBalance;
+                bool ok = true;
+                if (want == 0) ok = control.TrySetAuto(true);
+                else if (want > 0)
+                {
+                    double step = range.Step > 0 ? range.Step : 1;
+                    double value = Math.Max(range.Min, Math.Min(range.Max, want));
+                    value = range.Min + Math.Floor((value - range.Min) / step) * step;
+                    ok = control.TrySetAuto(false) & control.TrySetValue(value);
+                }
+
+                bool auto; double now;
+                ActualBalance = control.TryGetAuto(out auto) && auto ? 0 : control.TryGetValue(out now) ? (int)now : UntouchedBalance;
+                Log.Write(string.Format("Balanço de branco: pedido {0}, câmera em {1}, de {2} a {3}{4}", want, ActualBalance, range.Min, range.Max, ok ? "" : " (recusado)"));
+            }
+            catch (Exception ex)
+            {
+                CanBalance = false;
+                Log.Write("Balanço de branco: " + ex.Message.Trim());
+            }
         }
 
         private async Task OpenAsync(string preferredId)
@@ -120,6 +175,9 @@ namespace WebcamPip
             if (status != MediaFrameReaderStartStatus.Success) throw new CameraException("Não foi possível iniciar a webcam");
             var cur = source.CurrentFormat;
             Log.Write(string.Format("Webcam \"{0}\" {1}x{2} {3} {4}", camera.Name, cur.VideoFormat.Width, cur.VideoFormat.Height, cur.Subtype, exclusive ? "exclusivo" : "compartilhado"));
+
+            CanBalance = exclusive;          // compartilhada, a câmera obedece ao outro programa
+            if (exclusive) await Task.Run(new Action(ApplyWhiteBalance));
         }
 
         private static async Task<MediaCapture> InitializeAsync(string id, MediaCaptureSharingMode mode)

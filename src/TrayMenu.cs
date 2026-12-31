@@ -55,11 +55,11 @@ namespace WebcamPip
             AddSize(size, "Extra grande", 520, 14);
 
             var pos = Group("Posição", "M8,1 L8,15 M1,8 L15,8 M6,3 L8,1 L10,3 M6,13 L8,15 L10,13 M3,6 L1,8 L3,10 M13,6 L15,8 L13,10", "");
-            AddPosition(pos, "Superior esquerdo", PipPosition.SuperiorEsquerdo, "7", 3, 3);
-            AddPosition(pos, "Superior direito", PipPosition.SuperiorDireito, "9", 9, 3);
+            AddPosition(pos, "Superior esquerdo", PipPosition.SuperiorEsquerdo, "7 (2×)", 3, 3);
+            AddPosition(pos, "Superior direito", PipPosition.SuperiorDireito, "9 (2×)", 9, 3);
             AddPosition(pos, "Centro", PipPosition.Centro, "5", 6, 6);
-            AddPosition(pos, "Inferior esquerdo", PipPosition.InferiorEsquerdo, "7 (2×)", 3, 9);
-            AddPosition(pos, "Inferior direito", PipPosition.InferiorDireito, "9 (2×)", 9, 9);
+            AddPosition(pos, "Inferior esquerdo", PipPosition.InferiorEsquerdo, "7", 3, 9);
+            AddPosition(pos, "Inferior direito", PipPosition.InferiorDireito, "9", 9, 9);
 
             var dock = Group("Encaixar na tela", "M1,2 L15,2 L15,14 L1,14 Z M6,2 L6,14 M2.5,5 L4.5,5 M2.5,8 L4.5,8", "");
             Add(dock, "Solto", "M1,2 L15,2 L15,14 L1,14 Z M9,8 L13,8 L13,12 L9,12 Z", "Ctrl+Alt+Num 0", () => app.Settings.Dock == DockSide.Solto, () => app.SetDock(DockSide.Solto), true);
@@ -101,6 +101,25 @@ namespace WebcamPip
             AddShadow(shadow, "Colorida (cor da borda)", ShadowKind.Colorida, "M8,4 A4,4 0 1 1 7.99,4 M8,1 A7,7 0 1 1 7.99,1");
 
             menu.Items.Add(new Separator());
+            var balance = Group("Balanço de branco", "M6,9.2 L6,3 A2,2 0 0 1 10,3 L10,9.2 A3.6,3.6 0 1 1 6,9.2 M8,6 L8,12", "");
+            var note = new MenuItem { Header = Lang.T("Indisponível: a câmera não tem este ajuste\nou está em uso por outro programa"), IsEnabled = false };
+            refreshers.Add(() => note.Visibility = app.CanBalance ? Visibility.Collapsed : Visibility.Visible);
+            balance.Items.Add(note);
+            AddBalance(balance, "Automático", 0, 0);
+            AddBalance(balance, "Muito frio", 3000, 0x2F7BFF);
+            AddBalance(balance, "Frio", 4000, 0x8FC1FF);
+            AddBalance(balance, "Neutro", 5000, 0xFFFFFF);
+            AddBalance(balance, "Quente", 5800, 0xFFD08A);
+            AddBalance(balance, "Muito quente", 6500, 0xFF9A3D);
+
+            var filter = Group("Filtro", "M6,2 A4.2,4.2 0 1 1 5.99,2 M10,2 A4.2,4.2 0 1 1 9.99,2 M8,6 A4.2,4.2 0 1 1 7.99,6", "Ctrl+Alt+Num 8");
+            foreach (var each in Filter.All)
+            {
+                var f = each;
+                var item = Add(filter, f.Name, "M0,0", "", () => app.Settings.Filter == f.Id, () => app.SetFilter(f.Id), true);
+                item.Icon = new Ellipse { Width = 16, Height = 16, Fill = f.Sample() };
+            }
+
             Add(menu, "Espelhar imagem", "M8,1 L8,15 M5,4 L5,12 L1,12 Z M11,4 L11,12 L15,12 Z", "", () => app.Settings.Mirror, app.ToggleMirror, true);
             Add(menu, "Iniciar com o Windows", "M1,1 L7,1 L7,7 L1,7 Z M9,1 L15,1 L15,7 L9,7 Z M1,9 L7,9 L7,15 L1,15 Z M9,9 L15,9 L15,15 L9,15 Z", "",
                 () => Startup.Enabled, () => Startup.Enabled = !Startup.Enabled, true);
@@ -125,6 +144,13 @@ namespace WebcamPip
                 menu.IsOpen = true;
                 UpdateCameras();
             }));
+        }
+
+        /// <summary>Se a webcam aparecer com o menu já aberto, ela entra por baixo dele.</summary>
+        public void KeepAbove(IntPtr window)
+        {
+            var popup = menu.IsOpen ? PresentationSource.FromVisual(menu) as HwndSource : null;
+            if (popup != null) Native.SetWindowPos(window, popup.Handle, 0, 0, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOMOVE | Native.SWP_NOACTIVATE);
         }
 
         public void Refresh() { foreach (var r in refreshers.ToArray()) r(); }
@@ -210,6 +236,14 @@ namespace WebcamPip
         private void AddShadow(MenuItem parent, string text, ShadowKind s, string icon)
         {
             Add(parent, text, icon, "", () => app.Settings.Shadow == s, () => app.SetShadow(s), true);
+        }
+
+        private void AddBalance(MenuItem parent, string text, int kelvin, int rgb)
+        {
+            var item = Add(parent, text, "M0,0", kelvin == 0 ? "" : kelvin + " K", () => app.WhiteBalance == kelvin, () => app.SetWhiteBalance(kelvin), true);
+            if (kelvin == 0) item.Icon = new TextBlock { Text = "A", FontSize = 12, FontWeight = FontWeights.SemiBold };
+            else item.Icon = new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)) };
+            refreshers.Add(() => item.IsEnabled = app.CanBalance);
         }
 
         /// <summary>Cada idioma aparece no próprio nome, para ser achado por quem não lê o atual.</summary>
